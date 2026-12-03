@@ -1,0 +1,34 @@
+name: ValkyriaResetVault
+version: 0.1.0
+main: com.valkyria.resetvault.ResetVaultPlugin
+api-version: '1.21'
+softdepend: [ValkyriaSeasons, Essentials, LuckPerms]
+commands:
+  rv:
+    aliases: [resetvault]
+    description: Travel to ResetVault
+    permission: valkyriarv.use
+  vrv:
+    description: ResetVault administration
+    permission: valkyriarv.admin
+permissions:
+  valkyriarv.use:
+    default: true
+  valkyriarv.admin:
+    default: op
+  valkyriarv.slots.3:
+    default: false
+  valkyriarv.slots.6:
+    default: false
+  valkyriarv.slots.9:
+    default: false
+  valkyriarv.slots.12:
+    default: false
+  valkyriarv.slots.15:
+    default: false
+  valkyriarv.slots.18:
+    default: false
+  valkyriarv.slots.21:
+    default: false
+  valkyriarv.slots.27:
+    default: false

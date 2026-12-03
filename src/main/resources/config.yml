@@ -1,0 +1,9 @@
+warp: resetvault
+max-slots: 54
+# Fail closed until the final carry-over policy is approved.
+item-policy:
+  enabled: false
+  allow-materials: []
+  deny-materials: []
+  deny-custom-data: true
+  deny-containers: true
