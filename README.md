@@ -8,11 +8,11 @@ Permanent personal storage for carrying eligible items between Valkyria Factions
 | --- | --- | --- | --- |
 | **Paper 1.21.11–26.3** | Java 21 baseline; Paper 26.3 requires Java 25 | `ValkyriaResetVault_1.21.11-26.3.jar` | [Download modern JAR](https://github.com/FiveSOCE/Valkyria-ResetVault/releases/download/valkyria-modern-1.21.11-26.3/ValkyriaResetVault_1.21.11-26.3.jar) |
 
-**Build status:** v0.1.1 item policy update pending CI verification.
+**Build status:** Modern build passed ([CI run 47039861438](https://github.com/FiveSOCE/Valkyria-ResetVault/actions/runs/47039861438), source `87561ca`). Published JAR SHA-256: `be2d1f74290e4418ec0caf172a947a4822dd9b94799f85774ce577f2c430fc84`. Live integration testing remains outstanding.
 
 **Installation:** Use the correct Java runtime and Paper version. Remove older copies of the plugin before installing a newer release.
 
-[Modern source](https://github.com/FiveSOCE/Valkyria-ResetVault) · [All releases](https://github.com/FiveSOCE/Valkyria-ResetVault/releases) · [Build verification](https://github.com/FiveSOCE/Valkyria-ResetVault/actions/runs/47037931276)
+[Modern source](https://github.com/FiveSOCE/Valkyria-ResetVault) · [All releases](https://github.com/FiveSOCE/Valkyria-ResetVault/releases) · [Build verification](https://github.com/FiveSOCE/Valkyria-ResetVault/actions/runs/47039861438)
 
 ## Dependencies and installation
 
@@ -86,3 +86,9 @@ Each transfer journals a pending item before changing player inventory and expli
 ## Development status
 
 Item policy implementation committed; compilation and runtime testing outstanding. Test special-item authenticity, custom enchant cleanup and season transitions before production use.
+
+## Seasons integration (modern build)
+
+Permanently excluded from seasonal resets; v0.1.1 item policy changes published.
+
+Use only on a disposable staging server until full integration testing passes.
