@@ -88,15 +88,52 @@ public final class ResetVaultPlugin extends JavaPlugin implements Listener {
   return usable()&&stamp>0&&stamp<data.getLong("season-start")&&!activeSeason.equals(data.getString(slot(id,s)+".season"));
  }
  private boolean pending(UUID id){return data.contains(root(id)+".pending");}
- private boolean permitted(ItemStack i){
-  if(i==null||i.getType().isAir()||!getConfig().getBoolean("item-policy.enabled"))return false;
-  var allow=getConfig().getStringList("item-policy.allow-materials");
-  if(!allow.contains(i.getType().name())||getConfig().getStringList("item-policy.deny-materials").contains(i.getType().name()))return false;
-  ItemMeta m=i.getItemMeta();
-  if(m!=null&&m.getPersistentDataContainer().has(key,PersistentDataType.BYTE))return false;
-  if(m!=null&&getConfig().getBoolean("item-policy.deny-custom-data",true)&&!m.getPersistentDataContainer().isEmpty())return false;
-  if(getConfig().getBoolean("item-policy.deny-containers",true)&&(i.getType().name().endsWith("SHULKER_BOX")||i.getType().name().endsWith("BUNDLE")||m instanceof BlockStateMeta))return false;
-  return true;
+ private ItemStack prepare(ItemStack i){
+  if(!getConfig().getBoolean("item-policy.enabled",true)||i==null||i.getType().isAir()||i.getAmount()!=1||marked(i))return null;
+  String material=i.getType().name();
+  if(ItemPolicy.prohibited(material)||getConfig().getStringList("item-policy.deny-materials").contains(material))return null;
+  ItemStack copy=i.clone();
+  ItemMeta m=copy.getItemMeta();
+  if(m==null)return copy;
+  var keys=m.getPersistentDataContainer().getKeys();
+  boolean special=keys.stream().anyMatch(k->Set.of("miraitems","valkyriaitems").contains(k.getNamespace())&&k.getKey().equals("item_id"));
+  boolean voucher=keys.stream().anyMatch(k->Set.of("miraredeem","valkyriaredeem").contains(k.getNamespace())&&k.getKey().equals("redeem_id"));
+  if(special||voucher)return authentic(copy,special)?i.clone():null;
+  if(material.endsWith("SHULKER_BOX")||material.endsWith("BUNDLE")||m instanceof BlockStateMeta)return null;
+  boolean gear=ItemPolicy.gear(material);
+  for(NamespacedKey k:keys){
+   if(gear&&ItemPolicy.customEnchant(k.getNamespace(),k.getKey()))m.getPersistentDataContainer().remove(k);
+   else return null; // unknown custom economy items require explicit approval
+  }
+  if(gear){
+   var lore=m.lore();
+   if(lore!=null){
+    var clean=new ArrayList<net.kyori.adventure.text.Component>();
+    for(var line:lore)if(!net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(line).startsWith("✦ "))clean.add(line);
+    while(!clean.isEmpty()&&net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(clean.getFirst()).isBlank())clean.removeFirst();
+    m.lore(clean.isEmpty()?null:clean);
+   }
+   for(var e:new HashMap<>(m.getEnchants()).entrySet()){
+    if(!e.getKey().getKey().getNamespace().equals("minecraft"))m.removeEnchant(e.getKey());
+    else if(e.getValue()>e.getKey().getMaxLevel()){m.removeEnchant(e.getKey());m.addEnchant(e.getKey(),e.getKey().getMaxLevel(),false);}
+   }
+   copy.setItemMeta(m);
+  }
+  return copy;
+ }
+ @SuppressWarnings({"rawtypes","unchecked"})
+ private boolean authentic(ItemStack i,boolean special){
+  try{
+   var owner=Bukkit.getPluginManager().getPlugin(special?"ValkyriaItems":"ValkyriaRedeem");
+   if(owner==null||!owner.isEnabled())return false;
+   if(special){
+    Class<?> api=Class.forName("com.mira.items.api.MiraItemsApi",true,owner.getClass().getClassLoader());
+    Object service=Bukkit.getServicesManager().load((Class)api);
+    return service!=null&&Boolean.TRUE.equals(api.getMethod("isSpecial",ItemStack.class).invoke(service,i.clone()));
+   }
+   Object service=owner.getClass().getMethod("redeemService").invoke(owner);
+   return Boolean.TRUE.equals(service.getClass().getMethod("isAuthentic",ItemStack.class).invoke(service,i.clone()));
+  }catch(Exception e){return false;}
  }
  private boolean marked(ItemStack i){return i!=null&&i.hasItemMeta()&&i.getItemMeta().getPersistentDataContainer().has(key,PersistentDataType.BYTE);}
  private boolean access(Block b){return b!=null&&b.getState() instanceof TileState t&&t.getPersistentDataContainer().has(key,PersistentDataType.BYTE);}
@@ -158,25 +195,26 @@ public final class ResetVaultPlugin extends JavaPlugin implements Listener {
   int source=e.getSlot();
   if(source<0||source>=36)return;
   ItemStack i=p.getInventory().getItem(source);
-  if(!getConfig().getBoolean("deposits",true)||!permitted(i)){msg(p,"§cThis item is not currently eligible for deposit.");return;}
+  ItemStack prepared=prepare(i);
+  if(!getConfig().getBoolean("deposits",true)||prepared==null){msg(p,"§cOnly eligible single items may be deposited.");return;}
   int dest=-1;for(int s=0;s<capacity(p);s++)if(stored(m.target,s)==null){dest=s;break;}
   if(dest<0){msg(p,"§cNo available vault slots.");return;}
-  deposit(p,m,source,dest,i.clone());
+  deposit(p,m,source,dest,i.clone(),prepared);
  }
  private boolean begin(UUID id,String direction,int s,int playerSlot,ItemStack i){
   String path=root(id)+".pending";
   data.set(path+".direction",direction);data.set(path+".vault-slot",s);data.set(path+".player-slot",playerSlot);
   data.set(path+".item",i);data.set(path+".season",activeSeason);return save();
  }
- private void deposit(Player p,Menu m,int src,int dest,ItemStack i){
+ private void deposit(Player p,Menu m,int src,int dest,ItemStack i,ItemStack prepared){
   UUID id=m.target;if(!busy.add(id))return;
   try{
    if(!begin(id,"DEPOSIT",dest,src,i))return;
    p.getInventory().setItem(src,null);
    p.saveData();
-   data.set(slot(id,dest)+".item",i);data.set(slot(id,dest)+".season",activeSeason);data.set(slot(id,dest)+".deposited-at",data.getLong("season-start"));
+   data.set(slot(id,dest)+".item",prepared);data.set(slot(id,dest)+".season",activeSeason);data.set(slot(id,dest)+".deposited-at",data.getLong("season-start"));
    data.set(root(id)+".pending",null);
-   if(save()){draw(p,m);msg(p,"§aDeposited. Unlocks next season.");getLogger().info("Deposit "+id+" slot "+dest);}
+   if(save()){draw(p,m);msg(p,"§aDeposited. Unlocks next season. Ordinary gear loses custom enchantments.");getLogger().info("Deposit "+id+" slot "+dest);}
   }finally{busy.remove(id);}
  }
  private void withdraw(Player p,Menu m,int s){

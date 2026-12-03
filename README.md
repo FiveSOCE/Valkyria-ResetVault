@@ -8,7 +8,7 @@ Permanent personal storage for carrying eligible items between Valkyria Factions
 | --- | --- | --- | --- |
 | **Paper 1.21.11–26.3** | Java 21 baseline; Paper 26.3 requires Java 25 | `ValkyriaResetVault_1.21.11-26.3.jar` | [Download modern JAR](https://github.com/FiveSOCE/Valkyria-ResetVault/releases/download/valkyria-modern-1.21.11-26.3/ValkyriaResetVault_1.21.11-26.3.jar) |
 
-**Build status:** v0.1.0 has passed both API compilation checks and the build and release verification job. The published JAR is an experimental prerelease. In-game runtime testing remains outstanding. No legacy 1.18.2 build exists.
+**Build status:** v0.1.1 item policy update pending CI verification.
 
 **Installation:** Use the correct Java runtime and Paper version. Remove older copies of the plugin before installing a newer release.
 
@@ -71,14 +71,11 @@ Shift-left-click a player inventory stack to deposit. Left-click an eligible sto
 warp: resetvault
 max-slots: 54
 item-policy:
-  enabled: false
-  allow-materials: []
+  enabled: true
   deny-materials: []
-  deny-custom-data: true
-  deny-containers: true
 ```
 
-Deposits fail closed until the final item policy is configured and enabled. The explicit material allowlist, custom PDC restriction and container restriction are configurable. Full Bukkit ItemStack metadata is persisted for permitted items.
+Only single items are accepted. Prohibited materials (including maces, all spears, bedrock, portal frames and administrative blocks) are rejected before exceptions. Ordinary gear loses custom enchant keys and managed enchant lore, retaining vanilla enchantments up to their normal maximum levels. Authenticated ValkyriaItems and ValkyriaRedeem vouchers are preserved unchanged. Unknown custom items and ordinary containers are rejected pending approval. Additional prohibited materials are configurable.
 
 ## Storage and season integration
 
@@ -88,4 +85,4 @@ Each transfer journals a pending item before changing player inventory and expli
 
 ## Development status
 
-Initial source, compatibility compilation, JAR publication and release class verification are complete. The final item policy, live season transition testing, block protection testing and crash recovery validation remain outstanding. This is not yet a production-validated build.
+Item policy implementation committed; compilation and runtime testing outstanding. Test special-item authenticity, custom enchant cleanup and season transitions before production use.
