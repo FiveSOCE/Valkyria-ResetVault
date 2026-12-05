@@ -27,8 +27,10 @@ public final class ResetVaultPlugin extends JavaPlugin implements Listener {
  private YamlConfiguration data;
  private boolean failed;
  private String activeSeason;
+ private long activeSeasonEnd;
+ private static final long DEPOSIT_WINDOW_MS=7L*24*60*60*1000;
  private static final int LIMIT=54;
- private static final int[] RANKS={3,6,9,12,15,18,21,27};
+ private static final int[] RANKS={3,4,6,9,12,15,18,21,27};
  @Override public void onEnable(){
   saveDefaultConfig();key=new NamespacedKey(this,"access_block");
   file=new File(getDataFolder(),"vaults.yml");data=new YamlConfiguration();
@@ -51,6 +53,7 @@ public final class ResetVaultPlugin extends JavaPlugin implements Listener {
  @SuppressWarnings({"rawtypes","unchecked"})
  private void pollSeason(){
   activeSeason=null;
+  activeSeasonEnd=0;
   var plugin=Bukkit.getPluginManager().getPlugin("ValkyriaSeasons");
   if(plugin==null||!plugin.isEnabled()||failed)return;
   try{
@@ -63,7 +66,7 @@ public final class ResetVaultPlugin extends JavaPlugin implements Listener {
    String id=(String)record.getClass().getMethod("id").invoke(record);
    long start=(Long)record.getClass().getMethod("startsAt").invoke(record);
    long end=(Long)record.getClass().getMethod("endsAt").invoke(record);
-   if(id==null||id.isBlank()||end<=System.currentTimeMillis())return;
+   if(id==null||id.isBlank()||start>System.currentTimeMillis()||end<=System.currentTimeMillis()||end<=start)return;
    // Reject archive regressions, and use monotonic epoch timestamps for unlocking.
    long previous=data.getLong("season-start");
    String previousId=data.getString("season-id","");
@@ -73,9 +76,11 @@ public final class ResetVaultPlugin extends JavaPlugin implements Listener {
     if(!save())return;
    }
    activeSeason=id;
+   activeSeasonEnd=end;
   }catch(Exception e){activeSeason=null;}
  }
  private boolean usable(){return !failed&&activeSeason!=null;}
+ private boolean depositsOpen(){long now=System.currentTimeMillis();return usable()&&getConfig().getBoolean("deposits",true)&&now<activeSeasonEnd&&activeSeasonEnd-now<=DEPOSIT_WINDOW_MS;}
  private String root(UUID id){return "players."+id;}
  private String slot(UUID id,int s){return root(id)+".slots."+s;}
  private int cap(){return Math.max(1,Math.min(LIMIT,getConfig().getInt("max-slots",54)));}
@@ -194,6 +199,7 @@ public final class ResetVaultPlugin extends JavaPlugin implements Listener {
   if(e.getClickedInventory()!=p.getInventory()||e.getClick()!=ClickType.SHIFT_LEFT)return;
   int source=e.getSlot();
   if(source<0||source>=36)return;
+  if(!depositsOpen()){msg(p,"§cDeposits open during the final seven days of the season.");return;}
   ItemStack i=p.getInventory().getItem(source);
   ItemStack prepared=prepare(i);
   if(!getConfig().getBoolean("deposits",true)||prepared==null){msg(p,"§cOnly eligible single items may be deposited.");return;}
@@ -209,7 +215,7 @@ public final class ResetVaultPlugin extends JavaPlugin implements Listener {
  private void deposit(Player p,Menu m,int src,int dest,ItemStack i,ItemStack prepared){
   UUID id=m.target;if(!busy.add(id))return;
   try{
-   if(!begin(id,"DEPOSIT",dest,src,i))return;
+   if(!depositsOpen()||!begin(id,"DEPOSIT",dest,src,i))return;
    p.getInventory().setItem(src,null);
    p.saveData();
    data.set(slot(id,dest)+".item",prepared);data.set(slot(id,dest)+".season",activeSeason);data.set(slot(id,dest)+".deposited-at",data.getLong("season-start"));
@@ -247,7 +253,7 @@ public final class ResetVaultPlugin extends JavaPlugin implements Listener {
   if(!s.hasPermission("valkyriarv.admin"))return true;
   if(a.length==0){msg(s,"/vrv give|grant|revoke|inspect|slots|setwarp|deposits|status|remove|reload");return true;}
   String op=a[0].toLowerCase(Locale.ROOT);
-  if(op.equals("status")){pollSeason();msg(s,"Season: "+activeSeason+" | storage: "+(failed?"LOCKED":"OK")+" | policy: "+getConfig().getBoolean("item-policy.enabled"));return true;}
+  if(op.equals("status")){pollSeason();msg(s,"Season: "+activeSeason+" | storage: "+(failed?"LOCKED":"OK")+" | deposits: "+(depositsOpen()?"OPEN":"LOCKED")+" | policy: "+getConfig().getBoolean("item-policy.enabled"));return true;}
   if(op.equals("reload")){reloadConfig();msg(s,"Configuration reloaded.");return true;}
   if(op.equals("setwarp")&&a.length==2&&a[1].matches("[A-Za-z0-9_-]{1,64}")){getConfig().set("warp",a[1]);saveConfig();msg(s,"Warp saved.");return true;}
   if(op.equals("deposits")&&a.length==2&&(a[1].equals("on")||a[1].equals("off"))){getConfig().set("deposits",a[1].equals("on"));saveConfig();msg(s,"Deposit setting saved.");return true;}
@@ -273,7 +279,8 @@ public final class ResetVaultPlugin extends JavaPlugin implements Listener {
    int n;try{n=Integer.parseInt(a[2]);}catch(NumberFormatException e){return false;}
    if(n<1||n>LIMIT)return false;
    int next=op.equals("grant")?grants(id)+n:Math.max(0,grants(id)-n);
-   if(next>LIMIT){msg(s,"Grant limit is "+LIMIT);return true;}
+   if(op.equals("grant")&&(next>53||target.isOnline()&&rank(target.getPlayer())+next>cap())){msg(s,"§cGrant would exceed the vault capacity limit.");return true;}
+   if(op.equals("grant")&&!target.isOnline()){msg(s,"§cPlayer must be online to verify rank capacity before granting slots.");return true;}
    data.set(root(id)+".granted",next);
    if(save()){msg(s,"Permanent extra slots: "+next);getLogger().info(s.getName()+" "+op+" "+id+" "+n);}
    return true;
