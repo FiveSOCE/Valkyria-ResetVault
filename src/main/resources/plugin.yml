@@ -18,6 +18,8 @@ permissions:
     default: op
   valkyriarv.slots.3:
     default: false
+  valkyriarv.slots.4:
+    default: false
   valkyriarv.slots.6:
     default: false
   valkyriarv.slots.9:
