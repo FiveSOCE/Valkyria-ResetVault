@@ -8,7 +8,7 @@ Permanent personal storage for carrying eligible items between Valkyria Factions
 | --- | --- | --- | --- |
 | **Paper 1.21.11–26.3** | Java 21 baseline; Paper 26.3 requires Java 25 | `ValkyriaResetVault_1.21.11-26.3.jar` | [Download modern JAR](https://github.com/FiveSOCE/Valkyria-ResetVault/releases/download/valkyria-modern-1.21.11-26.3/ValkyriaResetVault_1.21.11-26.3.jar) |
 
-**Build status:** Modern build passed ([CI run 47039861438](https://github.com/FiveSOCE/Valkyria-ResetVault/actions/runs/47039861438), source `87561ca`). Published JAR SHA-256: `be2d1f74290e4418ec0caf172a947a4822dd9b94799f85774ce577f2c430fc84`. Live integration testing remains outstanding.
+**Build status:** Updated modern release published by [CI run 47574424122](https://github.com/FiveSOCE/Valkyria-ResetVault/actions/runs/47574424122), source `d082524`. In-game testing remains outstanding.
 
 **Installation:** Use the correct Java runtime and Paper version. Remove older copies of the plugin before installing a newer release.
 
