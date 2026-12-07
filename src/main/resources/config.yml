@@ -5,3 +5,10 @@ item-policy:
   enabled: true
   # Additional server-specific prohibited materials.
   deny-materials: []
+
+holograms:
+  enabled: true
+  height: 1.65
+  lines:
+    - '&5&lReset Vault'
+    - '&7Right-click to access'
