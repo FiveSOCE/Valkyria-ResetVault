@@ -26,6 +26,7 @@ public final class ResetVaultPlugin extends JavaPlugin implements Listener {
  private File file;
  private YamlConfiguration data;
  private boolean failed;
+ private final Set<String> labels=new HashSet<>();
  private String activeSeason;
  private long activeSeasonEnd;
  private static final long DEPOSIT_WINDOW_MS=7L*24*60*60*1000;
@@ -37,6 +38,7 @@ public final class ResetVaultPlugin extends JavaPlugin implements Listener {
   try{if(file.exists())data.load(file);}catch(Exception e){failed=true;getLogger().severe("Unreadable vault storage: "+e);}
   getServer().getPluginManager().registerEvents(this,this);
   Bukkit.getScheduler().runTaskTimer(this,this::pollSeason,1L,100L);
+  Bukkit.getScheduler().runTask(this,this::syncLabels);
  }
  private void msg(CommandSender s,String m){s.sendMessage(prefix+m);}
  private boolean save(){
@@ -154,6 +156,42 @@ public final class ResetVaultPlugin extends JavaPlugin implements Listener {
   if(t instanceof Container c)c.getInventory().clear();
   if(!t.update(true,false))e.setCancelled(true);
  }
+ @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void labelPlace(BlockPlaceEvent e){
+  Block b=e.getBlockPlaced();if(marked(e.getItemInHand()))Bukkit.getScheduler().runTask(this,()->{if(access(b))label(b);});
+ }
+ @EventHandler public void labelChunk(org.bukkit.event.world.ChunkLoadEvent e){
+  for(BlockState state:e.getChunk().getTileEntities())if(access(state.getBlock()))label(state.getBlock());
+ }
+ @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void unloadLabels(org.bukkit.event.world.ChunkUnloadEvent e){
+  for(BlockState state:e.getChunk().getTileEntities())if(access(state.getBlock()))removeLabel(state.getBlock());
+ }
+ private String labelId(Block b){
+  return "valkyriarv_"+UUID.nameUUIDFromBytes((b.getWorld().getUID()+":"+b.getX()+":"+b.getY()+":"+b.getZ()).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString().replace("-","");
+ }
+ private boolean dh(){return Bukkit.getPluginManager().isPluginEnabled("DecentHolograms");}
+ private void removeLabel(Block b){removeLabel(labelId(b));}
+ private void removeLabel(String id){
+  if(dh())try{if(eu.decentsoftware.holograms.api.DHAPI.getHologram(id)!=null)eu.decentsoftware.holograms.api.DHAPI.removeHologram(id);}
+  catch(RuntimeException|LinkageError ex){getLogger().warning("Could not remove vault hologram: "+ex.getMessage());}
+  labels.remove(id);
+ }
+ private void label(Block b){
+  if(!dh()||!getConfig().getBoolean("holograms.enabled",true)||!access(b))return;
+  String id=labelId(b);removeLabel(id);
+  List<String> lines=getConfig().getStringList("holograms.lines");
+  if(lines.isEmpty())lines=List.of("&5&lReset Vault","&7Right-click to access");
+  try{
+   eu.decentsoftware.holograms.api.DHAPI.createHologram(id,b.getLocation().add(.5,getConfig().getDouble("holograms.height",1.65),.5),false,lines);
+   labels.add(id);
+  }catch(RuntimeException|LinkageError ex){getLogger().warning("Could not create vault hologram: "+ex.getMessage());}
+ }
+ private void syncLabels(){
+  for(String id:new HashSet<>(labels))removeLabel(id);
+  if(!getConfig().getBoolean("holograms.enabled",true))return;
+  if(!dh()){getLogger().warning("DecentHolograms unavailable; ResetVault remains usable.");return;}
+  for(World world:Bukkit.getWorlds())for(Chunk chunk:world.getLoadedChunks())for(BlockState state:chunk.getTileEntities())if(access(state.getBlock()))label(state.getBlock());
+ }
+ @Override public void onDisable(){for(String id:new HashSet<>(labels))removeLabel(id);}
  @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void interact(PlayerInteractEvent e){
   if(e.getAction()!=Action.RIGHT_CLICK_BLOCK||!access(e.getClickedBlock()))return;
   e.setCancelled(true);
@@ -254,12 +292,12 @@ public final class ResetVaultPlugin extends JavaPlugin implements Listener {
   if(a.length==0){msg(s,"/vrv give|grant|revoke|inspect|slots|setwarp|deposits|status|remove|reload");return true;}
   String op=a[0].toLowerCase(Locale.ROOT);
   if(op.equals("status")){pollSeason();msg(s,"Season: "+activeSeason+" | storage: "+(failed?"LOCKED":"OK")+" | deposits: "+(depositsOpen()?"OPEN":"LOCKED")+" | policy: "+getConfig().getBoolean("item-policy.enabled"));return true;}
-  if(op.equals("reload")){reloadConfig();msg(s,"Configuration reloaded.");return true;}
+  if(op.equals("reload")){reloadConfig();syncLabels();msg(s,"Configuration reloaded.");return true;}
   if(op.equals("setwarp")&&a.length==2&&a[1].matches("[A-Za-z0-9_-]{1,64}")){getConfig().set("warp",a[1]);saveConfig();msg(s,"Warp saved.");return true;}
   if(op.equals("deposits")&&a.length==2&&(a[1].equals("on")||a[1].equals("off"))){getConfig().set("deposits",a[1].equals("on"));saveConfig();msg(s,"Deposit setting saved.");return true;}
   if(op.equals("remove")&&s instanceof Player p){
    Block b=p.getTargetBlockExact(6);if(!access(b)){msg(s,"Look at a ResetVault block.");return true;}
-   b.setType(Material.AIR);msg(s,"Access block removed; vault contents unaffected.");return true;
+   removeLabel(b);b.setType(Material.AIR);msg(s,"Access block removed; vault contents unaffected.");return true;
   }
   if(a.length<2)return false;
   OfflinePlayer target=known(a[1]);if(target==null){msg(s,"Unknown player; use a previously joined username.");return true;}
