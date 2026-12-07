@@ -2,7 +2,7 @@ name: ValkyriaResetVault
 version: 0.1.1
 main: com.valkyria.resetvault.ResetVaultPlugin
 api-version: '1.21'
-softdepend: [ValkyriaSeasons, Essentials, LuckPerms, ValkyriaItems, ValkyriaRedeem]
+softdepend: [ValkyriaSeasons, Essentials, LuckPerms, ValkyriaItems, ValkyriaRedeem, DecentHolograms]
 commands:
   rv:
     aliases: [resetvault]
