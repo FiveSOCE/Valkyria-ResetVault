@@ -8,7 +8,7 @@ Permanent personal storage for carrying eligible items between Valkyria Factions
 | --- | --- | --- | --- |
 | **Paper 1.21.11–26.3** | Java 21 baseline; Paper 26.3 requires Java 25 | `ValkyriaResetVault_1.21.11-26.3.jar` | [Download modern JAR](https://github.com/FiveSOCE/Valkyria-ResetVault/releases/download/valkyria-modern-1.21.11-26.3/ValkyriaResetVault_1.21.11-26.3.jar) |
 
-**Build status:** Updated modern release published by [CI run 47574424122](https://github.com/FiveSOCE/Valkyria-ResetVault/actions/runs/47574424122), source `d082524`. In-game testing remains outstanding.
+**Build status:** Source `5ec4ec65` passed [CI run 47937096994](https://github.com/FiveSOCE/Valkyria-ResetVault/actions/runs/47937096994); published asset SHA-256: `46bab7607e8bdafa57eb21df2cbc24aa9b4414167f7b2fc3966971cdec74bd18`.
 
 **Installation:** Use the correct Java runtime and Paper version. Remove older copies of the plugin before installing a newer release.
 
@@ -92,3 +92,8 @@ Item policy implementation committed; compilation and runtime testing outstandin
 Permanently excluded from seasonal resets; v0.1.1 item policy changes published.
 
 Use only on a disposable staging server until full integration testing passes.
+
+
+## Latest modern update
+
+Optional DecentHolograms integration displays configurable labels above placed Reset Vaults. Holograms are managed on chunk load/unload, placement, removal and plugin reload.
