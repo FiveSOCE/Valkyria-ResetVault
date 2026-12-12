@@ -103,6 +103,9 @@ public final class ResetVaultPlugin extends JavaPlugin implements Listener {
   ItemMeta m=copy.getItemMeta();
   if(m==null)return copy;
   var keys=m.getPersistentDataContainer().getKeys();
+  if(keys.stream().anyMatch(k->k.getNamespace().equals("miraitems")&&k.getKey().startsWith("twilight_")))return null;
+  String special=m.getPersistentDataContainer().get(new org.bukkit.NamespacedKey("miraitems","item_id"),PersistentDataType.STRING);
+  if(special!=null&&special.startsWith("twilight_"))return null;
   boolean special=keys.stream().anyMatch(k->Set.of("miraitems","valkyriaitems").contains(k.getNamespace())&&k.getKey().equals("item_id"));
   boolean voucher=keys.stream().anyMatch(k->Set.of("miraredeem","valkyriaredeem").contains(k.getNamespace())&&k.getKey().equals("redeem_id"));
   if(special||voucher)return authentic(copy,special)?i.clone():null;
